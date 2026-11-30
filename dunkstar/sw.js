@@ -4,7 +4,7 @@
 // cache and launch from a home-screen icon with no network at all.
 //
 // Bump VERSION whenever shipped files change: that replaces the old cache.
-const VERSION = 'dunkstar-v10';
+const VERSION = 'dunkstar-v11';
 
 const CORE = [
   './',
@@ -28,6 +28,7 @@ const CORE = [
   './src/render/ball-skins.js',
   './src/render/fx.js',
   './src/render/hoop.js',
+  './assets/background.jpg',
   './assets/basketball.png',
   './assets/balls/aurora.png',
   './assets/balls/eclipse.png',

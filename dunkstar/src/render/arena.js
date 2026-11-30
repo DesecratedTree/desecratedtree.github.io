@@ -12,6 +12,28 @@ function mulberry32(a) {
   };
 }
 
+// Supplied Milky Way photo used as the arena backdrop. It is drawn cover-fit
+// over the arena; the painted nebula below stays as the fallback for the
+// frames before the image has decoded.
+const backdrop = new Image();
+let backdropReady = false;
+backdrop.decoding = 'async';
+backdrop.addEventListener('load', () => {
+  backdropReady = true;
+});
+backdrop.src = './assets/background.jpg';
+
+function drawBackdrop(ctx) {
+  const iw = backdrop.naturalWidth;
+  const ih = backdrop.naturalHeight;
+  if (!backdropReady || !iw || !ih) return false;
+  const scale = Math.max(ARENA.W / iw, ARENA.H / ih);
+  const w = iw * scale;
+  const h = ih * scale;
+  ctx.drawImage(backdrop, (ARENA.W - w) / 2, (ARENA.H - h) / 2, w, h);
+  return true;
+}
+
 function offscreen(w, h) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -383,13 +405,15 @@ export function createArenaRenderer() {
     const px = pointer.x || 0;
     const py = pointer.y || 0;
 
-    ctx.fillStyle = '#060b19';
-    ctx.fillRect(0, 0, ARENA.W, ARENA.H);
+    if (!drawBackdrop(ctx)) {
+      ctx.fillStyle = '#060b19';
+      ctx.fillRect(0, 0, ARENA.W, ARENA.H);
 
-    // The star/nebula plates are painted once at the arena size they were
-    // built for; stretching them keeps the full-bleed backdrop seamless after
-    // the arena is re-sized to a new viewport shape.
-    ctx.drawImage(nebula, 0, 0, ARENA.W, ARENA.H);
+      // The nebula plate is painted once at the arena size it was built for;
+      // stretching it keeps the fallback backdrop seamless after the arena is
+      // re-sized to a new viewport shape.
+      ctx.drawImage(nebula, 0, 0, ARENA.W, ARENA.H);
+    }
 
     ctx.save();
     ctx.globalAlpha = 0.95;
