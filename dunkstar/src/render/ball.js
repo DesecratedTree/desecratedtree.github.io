@@ -72,7 +72,9 @@ export function drawBall(ctx, ball, { alpha = 1, streak = 0, powerups = null, re
       ? '#ffd166'
       : powerups && powerups.has('multiball')
         ? '#5cf4ff'
-        : hot
+        : powerups && powerups.has('rapidFire')
+          ? '#ff5e5e'
+          : hot
           ? '#ff9a3c'
           : 'rgba(92,244,255,0.5)';
 

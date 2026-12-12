@@ -16,6 +16,8 @@ export const TIME = {
   countdown: 3.0,
   respawnDelay: 0.24,
   resultsDelay: 0.7,
+  // A random power-up drops when the clock crosses each of these marks.
+  powerupGrants: [90, 60, 30],
 };
 
 export const BALL = {
@@ -120,6 +122,7 @@ export const POWERUPS = {
   multiball: { duration: 12, label: 'MULTIBALL', tag: 'TRIO', color: '#5cf4ff' },
   double: { duration: 10, label: 'DOUBLE SCORE', tag: '×2', color: '#ffd166' },
   blackHole: { duration: 10, label: 'BLACK HOLE', tag: 'VOID', color: '#b07cff' },
+  rapidFire: { duration: 8, label: 'RAPID FIRE', tag: 'BURST', color: '#ff5e5e' },
 };
 
 export const POWERUP_KEYS = Object.keys(POWERUPS);

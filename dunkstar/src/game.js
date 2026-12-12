@@ -52,6 +52,7 @@ export class Game {
     this.lastTimerSec = null;
     this.lastCountdown = null;
     this.lastStreak = -1;
+    this.grantIndex = 0;
     this.finalShotReady = false;
     this.finalShotTaken = false;
     this.finalShotInFlight = false;
@@ -113,6 +114,7 @@ export class Game {
     this.lastCountdown = null;
     this.lastTimerSec = null;
     this.lastStreak = -1;
+    this.grantIndex = 0;
     this.timeScale = 1;
     this.acc = 0;
     this.finalShotReady = false;
@@ -568,6 +570,7 @@ export class Game {
 
     if (this.state === 'play') {
       this.timeLeft -= dt;
+      this.claimTimedPowerup();
       if (this.timeLeft <= 0) {
         this.timeLeft = 0;
         this.enterBuzzer();
@@ -601,6 +604,16 @@ export class Game {
         this.resultsDelay -= dt;
         if (this.resultsDelay <= 0) this.endRun();
       }
+    }
+  }
+
+  /** Hand out a random power-up as the clock passes 1:30, 1:00 and 0:30. */
+  claimTimedPowerup() {
+    const marks = TIME.powerupGrants;
+    while (this.grantIndex < marks.length && this.timeLeft <= marks[this.grantIndex]) {
+      this.grantIndex += 1;
+      const type = this.world.grantRandomPowerup();
+      if (type) this.announcePowerup(type);
     }
   }
 

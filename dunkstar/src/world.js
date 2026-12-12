@@ -339,7 +339,11 @@ export class World {
   }
 
   canLaunch() {
-    return !!this.readyBall && this.balls.every((b) => b.scored);
+    if (!this.readyBall) return false;
+    // RAPID FIRE skips the wait: the pad reloads itself, so a new shot can go
+    // while earlier balls are still in the air.
+    if (this.hasPowerup('rapidFire')) return true;
+    return this.balls.every((b) => b.scored);
   }
 
   launch(vx, vy) {
@@ -371,8 +375,12 @@ export class World {
     }
 
     this.balls.push(...spawned);
-    this.readyBall = null;
     this.respawnTimer = 0;
+    // RAPID FIRE reloads the same pad at once instead of waiting for the
+    // flight to resolve, so shots stack back to back.
+    this.readyBall = this.hasPowerup('rapidFire')
+      ? makeBall(this.pad.x, this.pad.y, true)
+      : null;
     this.attempts += 1;
     this.shots += spawned.length;
     return spawned;
@@ -417,6 +425,13 @@ export class World {
     this.lastPowerup = type;
     if (type === 'bigRim') this.refreshHoop();
     return type;
+  }
+
+  /** Drop a random power-up, preferring one that is not already running. */
+  grantRandomPowerup() {
+    const idle = POWERUP_KEYS.filter((type) => !this.powerups.has(type));
+    const pool = idle.length ? idle : POWERUP_KEYS;
+    return this.grantPowerup(pool[Math.floor(Math.random() * pool.length)]);
   }
 
   /**
