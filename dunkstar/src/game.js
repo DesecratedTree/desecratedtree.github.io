@@ -5,6 +5,8 @@ import {
   TIME,
   POWERUPS,
   DIFFICULTY,
+  SCORE,
+  FINAL_SHOT,
   difficultyFor,
   clamp,
   formatScore,
@@ -61,6 +63,7 @@ export class Game {
     this.aim = null;
     this.pointer = { x: 0, y: 0 };
     this.pointerTarget = { x: 0, y: 0 };
+    this.camera = { zoom: 1, x: ARENA.W / 2, y: ARENA.H / 2 };
 
     this.events = {
       onRim: (ball, impact) => this.onRim(ball, impact),
@@ -99,6 +102,13 @@ export class Game {
   /** Re-fit the court after the viewport shape changes mid-session. */
   relayout() {
     this.world.relayout();
+    this.resetCamera();
+  }
+
+  resetCamera() {
+    this.camera.zoom = 1;
+    this.camera.x = ARENA.W / 2;
+    this.camera.y = ARENA.H / 2;
   }
 
   startRun() {
@@ -123,6 +133,7 @@ export class Game {
     this.resultsDelay = -1;
     this.buzzerDelay = 0;
     this.aim = null;
+    this.resetCamera();
     this.effects.clear();
 
     this.ui.showGame();
@@ -160,6 +171,7 @@ export class Game {
     this.resultsDelay = -1;
     this.buzzerDelay = 0.68;
     this.world.autoSpawn = true;
+    this.resetCamera();
     this.cancelAim();
     this.updateTimerUI(true);
     this.ui.setHint(null);
@@ -179,6 +191,7 @@ export class Game {
     this.finalShotInFlight = false;
     this.world.autoSpawn = false;
     this.input.cancel();
+    this.resetCamera();
     this.audio.stopMusic();
 
     const score = this.world.score;
@@ -212,6 +225,7 @@ export class Game {
     this.audio.stopMusic();
     this.world.reset();
     this.world.autoSpawn = false;
+    this.resetCamera();
     this.effects.clear();
     this.ui.hidePause();
     this.ui.showTitle(this.best);
@@ -384,13 +398,14 @@ export class Game {
     this.ui.setHint(null);
 
     if (this.state === 'buzzer') {
+      for (const ball of balls) ball.finalShot = true;
       this.finalShotReady = false;
       this.finalShotTaken = true;
       this.finalShotInFlight = true;
       this.resultsDelay = TIME.resultsDelay;
       this.timeScale = 0.55;
       this.world.autoSpawn = false;
-      this.ui.callout('FINAL SHOT', 'MAKE IT COUNT', 1300, 'final');
+      this.ui.callout('FINAL SHOT', `${SCORE.finalMult}× SCORE`, 1300, 'final');
     }
     return true;
   }
@@ -400,7 +415,9 @@ export class Game {
       return this.world.canLaunch() ? 'DRAG TO AIM · RELEASE TO SHOOT' : null;
     }
     if (this.state === 'buzzer') {
-      return this.finalShotReady && !this.finalShotTaken ? 'FINAL SHOT · SWIPE TO LAUNCH' : null;
+      return this.finalShotReady && !this.finalShotTaken
+        ? `FINAL SHOT · ${SCORE.finalMult}× SCORE`
+        : null;
     }
     return null;
   }
@@ -470,13 +487,19 @@ export class Game {
       clean ? 34 : 30,
       1.0
     );
-    const label = res.mult > 1 ? `STREAK ×${res.mult.toFixed(1)}` : clean ? 'SWISH' : 'BASKET';
+    const label = res.final
+      ? `FINAL ×${res.finalMult}`
+      : res.mult > 1
+        ? `STREAK ×${res.mult.toFixed(1)}`
+        : clean
+          ? 'SWISH'
+          : 'BASKET';
     this.effects.float(
       ball.scoreX,
       hoop.cy - 62,
       label,
-      clean ? '#ffd166' : '#ffb347',
-      18,
+      res.final || clean ? '#ffd166' : '#ffb347',
+      res.final ? 21 : 18,
       1.05,
       -42
     );
@@ -549,6 +572,7 @@ export class Game {
       this.effects.update(dt);
     }
 
+    if (!this.paused) this.updateCamera(dt);
     this.render(this.acc / FIXED_DT);
   }
 
@@ -593,8 +617,8 @@ export class Game {
         if (this.world.balls.length === 0 && this.world.readyBall) {
           if (!this.finalShotReady) {
             this.finalShotReady = true;
-            this.ui.callout('FINAL SHOT', 'ONE LAST LOOK', 1500, 'final');
-            this.ui.setHint('FINAL SHOT · SWIPE TO LAUNCH');
+            this.ui.callout('FINAL SHOT', `${SCORE.finalMult}× SCORE`, 1500, 'final');
+            this.ui.setHint(`FINAL SHOT · ${SCORE.finalMult}× SCORE`);
             this.audio.play('final');
           }
         }
@@ -624,6 +648,32 @@ export class Game {
     this.ui.setTimer(this.timeLeft, sec <= 10);
   }
 
+  /** Zoom the camera onto the final ball while it is in the air. */
+  updateCamera(dt) {
+    const cam = this.camera;
+    let targetZoom = 1;
+    let tx = ARENA.W / 2;
+    let ty = ARENA.H / 2;
+
+    if (this.state === 'buzzer' && this.finalShotInFlight) {
+      const ball = this.world.balls.find((b) => b.finalShot && !b.dead);
+      if (ball) {
+        targetZoom = FINAL_SHOT.zoom;
+        const halfW = ARENA.W / (2 * targetZoom);
+        const halfH = ARENA.H / (2 * targetZoom);
+        tx = clamp(ball.x, halfW, ARENA.W - halfW);
+        ty = clamp(ball.y, halfH, ARENA.H - halfH);
+      }
+    }
+
+    const speed = targetZoom > cam.zoom ? FINAL_SHOT.followSpeed : FINAL_SHOT.resetSpeed;
+    const k = 1 - Math.exp(-speed * Math.max(0, dt));
+    cam.zoom += (targetZoom - cam.zoom) * k;
+    cam.x += (tx - cam.x) * k;
+    cam.y += (ty - cam.y) * k;
+    if (targetZoom === 1 && Math.abs(cam.zoom - 1) < 0.001) cam.zoom = 1;
+  }
+
   updateVisual(dt) {
     const lerp = Math.min(1, dt * 5);
     this.pointer.x += (this.pointerTarget.x - this.pointer.x) * lerp;
@@ -651,6 +701,11 @@ export class Game {
     const shake = this.effects.offset();
     ctx.save();
     ctx.translate(shake.x, shake.y);
+    if (this.camera.zoom !== 1) {
+      ctx.translate(ARENA.W / 2, ARENA.H / 2);
+      ctx.scale(this.camera.zoom, this.camera.zoom);
+      ctx.translate(-this.camera.x, -this.camera.y);
+    }
 
     this.arena.draw(ctx, { time: this.visualTime, pointer: this.pointer });
 
@@ -790,6 +845,11 @@ export class Game {
       timeLeft: Math.round(this.timeLeft * 100) / 100,
       timeScale: this.timeScale,
       best: this.best,
+      camera: {
+        zoom: Math.round(this.camera.zoom * 100) / 100,
+        x: Math.round(this.camera.x),
+        y: Math.round(this.camera.y),
+      },
       final: {
         ready: this.finalShotReady,
         taken: this.finalShotTaken,
@@ -815,6 +875,7 @@ export class Game {
         rim: b.touchedRim,
         board: b.touchedBoard,
         panels: [...b.panelsHit],
+        finalShot: !!b.finalShot,
         age: Math.round(b.age * 100) / 100,
       })),
       hud: {

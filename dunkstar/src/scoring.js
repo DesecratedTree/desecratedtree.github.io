@@ -11,10 +11,11 @@ export function adjustScore(points, difficulty = 'normal') {
   return Math.round(points * difficultyFor(difficulty).scoreMult);
 }
 
-export function basketValue(clean, streak, doubleActive, difficulty = 'normal') {
+export function basketValue(clean, streak, doubleActive, difficulty = 'normal', finalShot = false) {
   const base = clean ? SCORE.swish : SCORE.rimBasket;
   const mult = streakMultiplier(streak);
   const power = doubleActive ? SCORE.doubleMult : 1;
-  const points = Math.round(base * mult * power * difficultyFor(difficulty).scoreMult);
-  return { points, base, mult, power };
+  const final = finalShot ? SCORE.finalMult : 1;
+  const points = Math.round(base * mult * power * final * difficultyFor(difficulty).scoreMult);
+  return { points, base, mult, power, final };
 }

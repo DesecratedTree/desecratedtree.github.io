@@ -99,7 +99,15 @@ export const SCORE = {
   streakStep: 0.5,    // each consecutive make adds 0.5x, swish or not
   maxMult: 10,
   doubleMult: 2,
+  finalMult: 5,       // buzzer-beater bonus: the final ball scores 5x
   panelResetDelay: 0.55,
+};
+
+// Camera zoom that follows the final ball after the buzzer.
+export const FINAL_SHOT = {
+  zoom: 1.6,
+  followSpeed: 5.5,
+  resetSpeed: 7,
 };
 
 // Difficulty controls how much of the real shot arc the aim guide reveals and

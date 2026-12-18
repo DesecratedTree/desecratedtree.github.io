@@ -181,6 +181,7 @@ function makeBall(x, y, ready = false) {
     touchedBoard: false,
     panelsHit: new Set(),
     scoredAt: 0,
+    finalShot: false,
     ready,
     trail: [],
     scoreX: 0,
@@ -386,13 +387,13 @@ export class World {
     return spawned;
   }
 
-  awardBasket(clean) {
+  awardBasket(clean, finalShot = false) {
     this.baskets += 1;
     // The multiplier tracks made baskets, not clean ones: a rim make keeps
     // (and grows) the streak. Only a miss breaks it.
     this.streak += 1;
     if (this.streak > this.bestStreak) this.bestStreak = this.streak;
-    const res = basketValue(clean, this.streak, this.hasPowerup('double'), this.difficulty);
+    const res = basketValue(clean, this.streak, this.hasPowerup('double'), this.difficulty, finalShot);
     this.score += res.points;
     this.hoopChangePending = true;
     return {
@@ -400,6 +401,8 @@ export class World {
       base: res.base,
       mult: res.mult,
       power: res.power,
+      final: finalShot,
+      finalMult: res.final,
       clean,
       streak: this.streak,
       score: this.score,
@@ -439,11 +442,12 @@ export class World {
    * four pays the set bonus and grants a power-up.
    * @returns {{points:number, complete:boolean, type:string|null}|null}
    */
-  lightPanel(i) {
+  lightPanel(i, mult = 1) {
     if (i < 0 || i > 3) return null;
 
     const out = {
-      points: adjustScore(SCORE.panelHit, this.difficulty),
+      points: adjustScore(SCORE.panelHit, this.difficulty) * mult,
+      finalMult: mult,
       complete: false,
       type: null,
     };
@@ -454,7 +458,7 @@ export class World {
     this.panelPulse[i] = 1;
 
     if (this.panels.every(Boolean)) {
-      const bonus = adjustScore(SCORE.panelSetBonus, this.difficulty);
+      const bonus = adjustScore(SCORE.panelSetBonus, this.difficulty) * mult;
       out.complete = true;
       out.points += bonus;
       this.score += bonus;
@@ -506,7 +510,7 @@ export class World {
       },
       onPanel: (ball, i, impact) => {
         if (ball.scored) return;
-        const res = this.lightPanel(i);
+        const res = this.lightPanel(i, ball.finalShot ? SCORE.finalMult : 1);
         if (!res) return;
         events.onPanel?.(ball, i, impact, res);
         if (res.type) events.onPowerup?.(res.type);
@@ -515,7 +519,7 @@ export class World {
         ball.scoredAt = this.time;
         this.netFlash = 1;
         netImpulse(this.net, ball.scoreX, this.hoop.cy + 18, 1.25);
-        const res = this.awardBasket(clean);
+        const res = this.awardBasket(clean, ball.finalShot);
         events.onScore?.(ball, res);
       },
     };
