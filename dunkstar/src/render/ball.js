@@ -12,7 +12,6 @@ export function drawBall(ctx, ball, { alpha = 1, ready = false, ballId = 'classi
   const r = ball.r;
 
   ctx.save();
-  ctx.globalAlpha = alpha;
 
   const ballDef = ballById(ballId);
   const skin = getBallImage(ballId);
