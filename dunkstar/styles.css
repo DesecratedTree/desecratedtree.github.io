@@ -586,8 +586,7 @@ body {
   font-weight: 400;
 }
 
-.difficulty,
-.modes {
+.difficulty {
   display: flex;
   gap: calc(6px * var(--s));
   margin-top: calc(16px * var(--s));
@@ -597,30 +596,63 @@ body {
   backdrop-filter: blur(4px);
 }
 
-.modes + .difficulty {
-  margin-top: calc(8px * var(--s));
+.mode-plays {
+  display: flex;
+  flex-direction: column;
+  gap: calc(9px * var(--s));
+  width: min(100%, calc(430px * var(--s)));
+  margin-top: calc(18px * var(--s));
 }
 
-.mode-btn.active {
-  border-color: rgba(255, 154, 60, 0.6);
-  background: rgba(255, 138, 43, 0.12);
-  box-shadow: 0 0 calc(22px * var(--s)) rgba(255, 138, 43, 0.14);
+.mode-play {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(2px * var(--s));
+  padding: calc(12px * var(--s)) calc(30px * var(--s));
+  border: 0;
+  cursor: pointer;
+  color: #021016;
+  background: linear-gradient(100deg, #aefbff, var(--cyan) 38%, #2ec9f6 100%);
+  clip-path: polygon(calc(14px * var(--s)) 0, 100% 0, calc(100% - calc(14px * var(--s))) 100%, 0 100%);
+  font-family: var(--font);
+  box-shadow: 0 0 calc(34px * var(--s)) rgba(92, 244, 255, 0.24);
+  transition: transform 0.12s ease, filter 0.12s ease;
 }
 
-.mode-btn.active span {
-  color: var(--amber);
+.mode-play[data-mode="blitz"] {
+  background: linear-gradient(100deg, #ffe3b0, var(--amber) 38%, #ff8a2b 100%);
+  box-shadow: 0 0 calc(34px * var(--s)) rgba(255, 138, 43, 0.26);
 }
 
-.mode-btn .mode-score {
-  margin-top: calc(2px * var(--s));
+.mode-play b {
+  font-size: calc(24px * var(--s));
+  font-weight: 900;
+  letter-spacing: 0.18em;
+}
+
+.mode-play .mode-note {
+  font-size: calc(10px * var(--s));
+  letter-spacing: 0.08em;
+  color: rgba(2, 24, 38, 0.72);
+}
+
+.mode-play .mode-score {
   font-family: var(--font-num);
   font-size: calc(11px * var(--s));
+  font-weight: 700;
   letter-spacing: 0.12em;
-  color: rgba(160, 214, 240, 0.78);
+  color: rgba(2, 24, 38, 0.82);
 }
 
-.mode-btn.active .mode-score {
-  color: var(--text);
+.mode-play:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.mode-play:active {
+  transform: scale(0.97);
 }
 
 .title-note {
@@ -714,6 +746,17 @@ body {
   width: calc(26px * var(--s));
   height: calc(26px * var(--s));
   fill: currentColor;
+}
+
+.version-tag {
+  position: absolute;
+  right: calc(20px * var(--s) + env(safe-area-inset-right, 0px));
+  bottom: calc(14px * var(--s) + env(safe-area-inset-bottom, 0px));
+  font-family: var(--font-num);
+  font-size: max(calc(16px * var(--s)), 10px);
+  letter-spacing: 0.2em;
+  color: rgba(190, 222, 242, 0.62);
+  pointer-events: none;
 }
 
 .title-meta {
@@ -1341,15 +1384,23 @@ body {
     font-size: max(calc(31px * var(--s)), 17px);
   }
 
-  .difficulty,
-  .modes {
+  .difficulty {
     gap: 4px;
     margin-top: 10px;
     padding: 4px;
   }
 
-  .modes + .difficulty {
-    margin-top: 6px;
+  .mode-plays {
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .mode-play {
+    padding: 7px 16px;
+  }
+
+  .mode-play b {
+    font-size: max(calc(24px * var(--s)), 13px);
   }
 
   .diff-btn {
@@ -1363,7 +1414,8 @@ body {
     letter-spacing: 0.02em;
   }
 
-  .mode-btn .mode-score,
+  .mode-play .mode-note,
+  .mode-play .mode-score,
   .ball-hint,
   .title-note {
     font-size: max(calc(12px * var(--s)), 7px);

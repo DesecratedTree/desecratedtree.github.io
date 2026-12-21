@@ -49,6 +49,11 @@ ui.bind({
     audio.play('ui');
     game.startRun();
   },
+  playMode: (key) => {
+    audio.unlock();
+    audio.play('ui');
+    game.playMode(key);
+  },
   menu: () => {
     audio.play('ui');
     game.quitToMenu();
@@ -79,10 +84,6 @@ ui.bind({
   difficulty: (key) => {
     audio.play('ui');
     game.setDifficulty(key);
-  },
-  mode: (key) => {
-    audio.play('ui');
-    game.setMode(key);
   },
 });
 
@@ -218,6 +219,7 @@ if (new URLSearchParams(window.location.search).has('debug')) {
     panel: (i) => game.debugHitPanel(i),
     difficulty: (key) => game.setDifficulty(key),
     mode: (key) => game.setMode(key),
+    playMode: (key) => (game.playMode(key), game.debugSummary()),
     powerup: (type) => game.debugGrantPowerup(type),
     setTime: (t) => game.debugSetTime(t),
     kill: () => game.world.killBalls(),

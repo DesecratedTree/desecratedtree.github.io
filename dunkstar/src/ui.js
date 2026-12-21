@@ -13,7 +13,7 @@ export class UI {
     this.bestHud = $('best-hud');
     this.hudDiff = $('hud-diff');
     this.diffButtons = [...document.querySelectorAll('.diff-btn[data-difficulty]')];
-    this.modeButtons = [...document.querySelectorAll('.mode-btn')];
+    this.modePlayButtons = [...document.querySelectorAll('.mode-play')];
     this.modeKey = 'classic';
     this.diffKey = 'normal';
     this.streak = $('streak');
@@ -63,7 +63,6 @@ export class UI {
   }
 
   bind(handlers) {
-    $('btn-play').addEventListener('click', () => handlers.play());
     $('btn-again').addEventListener('click', () => handlers.play());
     $('btn-menu').addEventListener('click', () => handlers.menu());
     $('btn-resume').addEventListener('click', () => handlers.resume());
@@ -75,8 +74,8 @@ export class UI {
     for (const btn of this.diffButtons) {
       btn.addEventListener('click', () => handlers.difficulty(btn.dataset.difficulty));
     }
-    for (const btn of this.modeButtons) {
-      btn.addEventListener('click', () => handlers.mode(btn.dataset.mode));
+    for (const btn of this.modePlayButtons) {
+      btn.addEventListener('click', () => handlers.playMode(btn.dataset.mode));
     }
   }
 
@@ -87,11 +86,6 @@ export class UI {
   setMode(key) {
     const mode = MODES[key] || MODES.classic;
     this.modeKey = mode.key;
-    for (const btn of this.modeButtons) {
-      const active = btn.dataset.mode === mode.key;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    }
     this.refreshHudBadge();
   }
 
@@ -120,7 +114,7 @@ export class UI {
     this.hideBalls();
     this.hud.classList.add('hidden');
     this.hideCallout();
-    this.bestTitle.textContent = this.bestText(best);
+    if (this.bestTitle) this.bestTitle.textContent = this.bestText(best);
     this.setHint(null);
   }
 
@@ -173,7 +167,7 @@ export class UI {
   setBest(best) {
     const text = this.bestText(best);
     this.bestHud.textContent = `BEST ${text}`;
-    this.bestTitle.textContent = text;
+    if (this.bestTitle) this.bestTitle.textContent = text;
   }
 
   setMuted(muted) {

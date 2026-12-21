@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/icon-180.png">
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg">
 
-  <link rel="stylesheet" href="./styles.css?v=19">
+  <link rel="stylesheet" href="./styles.css?v=21">
 </head>
 <body>
   <div id="app">
@@ -89,15 +89,21 @@
           <div class="title-orbit" aria-hidden="true"></div>
           <div class="title-content">
             <h1 class="logo" aria-label="Dunkstar"><span class="logo-dunk">DUNK</span><span class="logo-star">STAR</span></h1>
-            <div id="modes" class="modes" role="group" aria-label="Game mode">
-              <button class="diff-btn mode-btn active" type="button" data-mode="classic" aria-pressed="true">
-                <b>CLASSIC</b><span>2:00 | ONE HOOP</span><span class="mode-score" data-mode-score="classic">BEST 0</span>
+            <div id="modes" class="mode-plays" role="group" aria-label="Play a mode">
+              <button class="mode-play" type="button" data-mode="classic">
+                <b>PLAY CLASSIC</b>
+                <span class="mode-note">2:00 | ONE HOOP</span>
+                <span class="mode-score" data-mode-score="classic">BEST 0</span>
               </button>
-              <button class="diff-btn mode-btn" type="button" data-mode="practice" aria-pressed="false">
-                <b>PRACTICE</b><span>NO CLOCK | SHOOT FOREVER</span><span class="mode-score" data-mode-score="practice">NO SCORE SAVED</span>
+              <button class="mode-play" type="button" data-mode="practice">
+                <b>PLAY PRACTICE</b>
+                <span class="mode-note">NO CLOCK | SHOOT FOREVER</span>
+                <span class="mode-score" data-mode-score="practice">NO SCORE SAVED</span>
               </button>
-              <button class="diff-btn mode-btn" type="button" data-mode="blitz" aria-pressed="false">
-                <b>BLITZ</b><span>1:00 | TWO HOOPS | POWERUPS 10s</span><span class="mode-score" data-mode-score="blitz">BEST 0</span>
+              <button class="mode-play" type="button" data-mode="blitz">
+                <b>PLAY BLITZ</b>
+                <span class="mode-note">1:00 | TWO HOOPS | POWERUPS 10s</span>
+                <span class="mode-score" data-mode-score="blitz">BEST 0</span>
               </button>
             </div>
             <div id="difficulty" class="difficulty" role="group" aria-label="Difficulty">
@@ -111,16 +117,9 @@
                 <b>HARD</b><span>ARC 35% | POINTS +25%</span>
               </button>
             </div>
-            <button id="btn-play" class="cta" type="button">
-              <span>PLAY</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M8 5.5l11 6.5-11 6.5z"></path></svg>
-            </button>
-            <div class="title-meta">
-              <span>BEST <b id="best-title">0</b></span>
-              <span id="title-version">v22</span>
-            </div>
             <p class="title-note">BEST EXPERIENCED IN LANDSCAPE MODE</p>
           </div>
+          <span id="title-version" class="version-tag">v24</span>
         </section>
 
         <section id="balls-screen" class="screen screen-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="balls-title">

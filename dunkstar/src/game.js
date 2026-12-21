@@ -9,6 +9,7 @@ import {
   FINAL_SHOT,
   difficultyFor,
   modeFor,
+  MODES,
   clamp,
   formatScore,
 } from './config.js';
@@ -358,7 +359,7 @@ export class Game {
   }
 
   setMode(key) {
-    if (!['classic', 'practice', 'blitz'].includes(key)) return false;
+    if (!MODES[key]) return false;
     if (this.state !== 'title' && this.state !== 'results') return false;
     this.mode = key;
     this.world.mode = key;
@@ -369,6 +370,19 @@ export class Game {
     this.ui.setMode(key);
     this.ui.setModeScores({ classic: this.best, blitz: this.blitzBest });
     this.ui.setBest(this.bestForMode());
+    return true;
+  }
+
+  /** Main-menu mode button: pick the mode and start a run at once. */
+  playMode(key) {
+    if (!MODES[key]) return false;
+    if (this.state !== 'title' && this.state !== 'results') return false;
+    this.mode = key;
+    Storage.setMode(key);
+    this.ui.setMode(key);
+    this.ui.setModeScores({ classic: this.best, blitz: this.blitzBest });
+    this.ui.setBest(this.bestForMode());
+    this.startRun();
     return true;
   }
 
