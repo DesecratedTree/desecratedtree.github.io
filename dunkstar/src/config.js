@@ -121,16 +121,62 @@ export const DIFFICULTY = {
 export const DIFFICULTY_KEYS = ['easy', 'normal', 'hard'];
 export const DEFAULT_DIFFICULTY = 'normal';
 
+// Game modes. classic is the two-minute contest, practice removes the clock
+// and reloads the ball right away, and blitz is a one-minute two-hoop sprint
+// with a power-up every ten seconds and a centre launch point.
+export const MODES = {
+  classic: {
+    key: 'classic',
+    label: 'CLASSIC',
+    note: '2:00 | ONE HOOP',
+    time: TIME.match,
+    powerupGrants: TIME.powerupGrants,
+    hoops: 1,
+    centerStart: false,
+    continuous: false,
+    timed: true,
+  },
+  practice: {
+    key: 'practice',
+    label: 'PRACTICE',
+    note: 'NO CLOCK | SHOOT FOREVER',
+    time: null,
+    powerupGrants: [],
+    hoops: 1,
+    centerStart: false,
+    continuous: true,
+    timed: false,
+  },
+  blitz: {
+    key: 'blitz',
+    label: 'BLITZ',
+    note: '1:00 | TWO HOOPS | POWERUPS 10s',
+    time: 60,
+    powerupGrants: [50, 40, 30, 20, 10],
+    hoops: 2,
+    centerStart: true,
+    continuous: false,
+    timed: true,
+  },
+};
+
+export const MODE_KEYS = Object.keys(MODES);
+export const DEFAULT_MODE = 'classic';
+
+export function modeFor(key) {
+  return MODES[key] || MODES[DEFAULT_MODE];
+}
+
 export function difficultyFor(key) {
   return DIFFICULTY[key] || DIFFICULTY[DEFAULT_DIFFICULTY];
 }
 
 export const POWERUPS = {
-  bigRim: { duration: 10, label: 'BIG RIM', tag: 'RIM', color: '#c184ff' },
-  multiball: { duration: 12, label: 'MULTIBALL', tag: 'TRIO', color: '#5cf4ff' },
-  double: { duration: 10, label: 'DOUBLE SCORE', tag: '×2', color: '#ffd166' },
-  blackHole: { duration: 10, label: 'BLACK HOLE', tag: 'VOID', color: '#b07cff' },
-  rapidFire: { duration: 8, label: 'RAPID FIRE', tag: 'BURST', color: '#ff5e5e' },
+  bigRim: { duration: 10, label: 'BIG RIM', color: '#c184ff' },
+  multiball: { duration: 12, label: 'MULTIBALL', color: '#5cf4ff' },
+  double: { duration: 10, label: 'DOUBLE SCORE', color: '#ffd166' },
+  blackHole: { duration: 10, label: 'BLACK HOLE', color: '#b07cff' },
+  rapidFire: { duration: 8, label: 'RAPID FIRE', color: '#ff5e5e' },
 };
 
 export const POWERUP_KEYS = Object.keys(POWERUPS);
@@ -159,12 +205,13 @@ export function mirrorX(x) {
 }
 
 /** Geometry for the rim, backboard panels and score window. */
-export function hoopFor(bigRim, baseHalf = HOOP.half, baseCy = HOOP.cy) {
+export function hoopFor(bigRim, baseHalf = HOOP.half, baseCy = HOOP.cy, mirror = MIRROR) {
+  const mx = (x) => (mirror ? ARENA.W - x : x);
   const rawHalf = clamp(baseHalf, HOOP.halfMin, HOOP.halfMax) * (bigRim ? HOOP.bigRimScale : 1);
   const half = clamp(rawHalf, HOOP.halfMin, bigRim ? HOOP.halfBigMax : HOOP.halfMax);
   const cy = clamp(baseCy, HOOP.cyMin, HOOP.cyMax);
-  const edge = mirrorX(HOOP.right);
-  const dir = MIRROR ? 1 : -1;
+  const edge = mx(HOOP.right);
+  const dir = mirror ? 1 : -1;
   const cx = edge + dir * half;
 
   const panels = [];
@@ -176,8 +223,8 @@ export function hoopFor(bigRim, baseHalf = HOOP.half, baseCy = HOOP.cy) {
     const y1 = y0 + h;
     const t0 = (i + 0.12) / HOOP.panelCount;
     const t1 = (i + 0.88) / HOOP.panelCount;
-    const x0 = mirrorX(HOOP.boardX + HOOP.boardBulge * Math.sin(Math.PI * t0));
-    const x1 = mirrorX(HOOP.boardX + HOOP.boardBulge * Math.sin(Math.PI * t1));
+    const x0 = mx(HOOP.boardX + HOOP.boardBulge * Math.sin(Math.PI * t0));
+    const x1 = mx(HOOP.boardX + HOOP.boardBulge * Math.sin(Math.PI * t1));
     panels.push({
       i,
       ax: x0, ay: y0 + 5,
@@ -198,11 +245,11 @@ export function hoopFor(bigRim, baseHalf = HOOP.half, baseCy = HOOP.cy) {
     right: edge,
     knobR: HOOP.rimR,
     ry: HOOP.ellipseRy,
-    boardX: mirrorX(HOOP.boardX),
+    boardX: mx(HOOP.boardX),
     panels,
     scoreHalf: Math.max(12, half - HOOP.scoreInset),
     netH: HOOP.netH,
-    mirrored: MIRROR,
+    mirrored: mirror,
   };
 }
 

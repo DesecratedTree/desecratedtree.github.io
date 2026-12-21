@@ -17,7 +17,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/icon-180.png">
   <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg">
 
-  <link rel="stylesheet" href="./styles.css?v=17">
+  <link rel="stylesheet" href="./styles.css?v=19">
 </head>
 <body>
   <div id="app">
@@ -89,6 +89,17 @@
           <div class="title-orbit" aria-hidden="true"></div>
           <div class="title-content">
             <h1 class="logo" aria-label="Dunkstar"><span class="logo-dunk">DUNK</span><span class="logo-star">STAR</span></h1>
+            <div id="modes" class="modes" role="group" aria-label="Game mode">
+              <button class="diff-btn mode-btn active" type="button" data-mode="classic" aria-pressed="true">
+                <b>CLASSIC</b><span>2:00 | ONE HOOP</span><span class="mode-score" data-mode-score="classic">BEST 0</span>
+              </button>
+              <button class="diff-btn mode-btn" type="button" data-mode="practice" aria-pressed="false">
+                <b>PRACTICE</b><span>NO CLOCK | SHOOT FOREVER</span><span class="mode-score" data-mode-score="practice">NO SCORE SAVED</span>
+              </button>
+              <button class="diff-btn mode-btn" type="button" data-mode="blitz" aria-pressed="false">
+                <b>BLITZ</b><span>1:00 | TWO HOOPS | POWERUPS 10s</span><span class="mode-score" data-mode-score="blitz">BEST 0</span>
+              </button>
+            </div>
             <div id="difficulty" class="difficulty" role="group" aria-label="Difficulty">
               <button class="diff-btn" type="button" data-difficulty="easy" aria-pressed="false">
                 <b>EASY</b><span>ARC 85% | POINTS -25%</span>
@@ -106,8 +117,9 @@
             </button>
             <div class="title-meta">
               <span>BEST <b id="best-title">0</b></span>
-              <span id="title-version">v18</span>
+              <span id="title-version">v22</span>
             </div>
+            <p class="title-note">BEST EXPERIENCED IN LANDSCAPE MODE</p>
           </div>
         </section>
 
@@ -117,14 +129,15 @@
             <h2 id="balls-title" class="panel-title">SELECT BALL</h2>
             <div id="ball-grid" class="ball-grid"></div>
             <p id="ball-note" class="ball-note">MORE BALLS COMING SOON</p>
+            <p class="ball-hint">NEW BALLS ARE ONLY UNLOCKED IN CLASSIC MODE</p>
             <button id="btn-balls-back" class="ghost-btn" type="button">BACK</button>
           </div>
         </section>
 
         <section id="results-screen" class="screen screen-overlay hidden">
           <div class="panel">
-            <div class="eyebrow">FINAL BUZZER</div>
-            <h2 class="panel-title">TIME</h2>
+            <div class="eyebrow" id="result-eyebrow">FINAL BUZZER</div>
+            <h2 class="panel-title" id="result-title">TIME</h2>
             <div class="result-score" id="result-score">0</div>
             <div class="new-best hidden" id="new-best">NEW PERSONAL BEST</div>
             <div class="stats">

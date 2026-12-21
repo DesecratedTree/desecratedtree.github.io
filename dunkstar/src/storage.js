@@ -2,6 +2,8 @@ const BEST_KEY = 'dunkstar.best';
 const MUTE_KEY = 'dunkstar.muted';
 const BALL_KEY = 'dunkstar.ball';
 const DIFFICULTY_KEY = 'dunkstar.difficulty';
+const MODE_KEY = 'dunkstar.mode';
+const BLITZ_BEST_KEY = 'dunkstar.blitz.best';
 
 function read(key, fallback) {
   try {
@@ -45,5 +47,18 @@ export const Storage = {
   },
   setDifficulty(key) {
     write(DIFFICULTY_KEY, key);
+  },
+  getMode() {
+    return read(MODE_KEY, 'classic');
+  },
+  setMode(key) {
+    write(MODE_KEY, key);
+  },
+  getBlitzBest() {
+    const n = Number(read(BLITZ_BEST_KEY, 0));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  },
+  setBlitzBest(score) {
+    write(BLITZ_BEST_KEY, Math.round(score));
   },
 };

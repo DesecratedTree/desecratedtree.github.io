@@ -8,6 +8,7 @@ import {
   SCORE,
   FINAL_SHOT,
   difficultyFor,
+  modeFor,
   clamp,
   formatScore,
 } from './config.js';
@@ -35,9 +36,14 @@ export class Game {
     this.arena = createArenaRenderer();
     this.effects = new Effects();
     this.best = Storage.getBest();
+    this.blitzBest = Storage.getBlitzBest();
+    this.mode = modeFor(Storage.getMode()).key;
     const savedDifficulty = Storage.getDifficulty();
     this.difficulty = DIFFICULTY[savedDifficulty] ? savedDifficulty : 'normal';
     this.world.difficulty = this.difficulty;
+    this.world.mode = this.mode;
+    this.world.reset();
+    this.world.autoSpawn = false;
     const savedBall = ballById(Storage.getBallId());
     this.ballId = savedBall && isBallUnlocked(savedBall, this.best) ? savedBall.id : DEFAULT_BALL;
     preloadBallImages();
@@ -81,11 +87,19 @@ export class Game {
       onHover: (x, y) => this.pointerHover(x, y),
     });
 
-    this.ui.setBest(this.best);
     this.ui.setMuted(this.audio.muted);
-    this.ui.showTitle(this.best);
-    this.ui.setBallButton(this.ballId);
+    this.ui.setMode(this.mode);
     this.ui.setDifficulty(this.difficulty);
+    this.ui.setModeScores({ classic: this.best, blitz: this.blitzBest });
+    this.ui.showTitle(this.bestForMode());
+    this.ui.setBallButton(this.ballId);
+  }
+
+  /** Best score for the active mode. PRACTICE has no best score. */
+  bestForMode(mode = this.mode) {
+    if (mode === 'blitz') return this.blitzBest;
+    if (mode === 'practice') return null;
+    return this.best;
   }
 
   // ------------------------------- lifecycle -------------------------------
@@ -114,12 +128,14 @@ export class Game {
   startRun() {
     this.audio.unlock();
     this.ui.hideBalls();
+    const mode = modeFor(this.mode);
     this.world.difficulty = this.difficulty;
+    this.world.mode = mode.key;
     this.world.reset();
     this.world.autoSpawn = true;
     this.state = 'countdown';
     this.paused = false;
-    this.timeLeft = TIME.match;
+    this.timeLeft = mode.time;
     this.countdown = TIME.countdown;
     this.lastCountdown = null;
     this.lastTimerSec = null;
@@ -139,12 +155,12 @@ export class Game {
     this.ui.showGame();
     this.ui.hideCallout();
     this.ui.setScore(0);
-    this.ui.setTimer(TIME.match);
+    this.ui.setTimer(mode.time);
     this.ui.setStreak(0);
     this.ui.setPanels(this.world.panels);
     this.ui.syncPowerups(this.world.powerups);
     this.ui.setHint(null);
-    this.ui.setBest(this.best);
+    this.ui.setBest(this.bestForMode());
 
     this.audio.startMusic();
   }
@@ -152,7 +168,7 @@ export class Game {
   beginPlay() {
     if (this.state === 'play') return;
     this.state = 'play';
-    this.timeLeft = TIME.match;
+    this.timeLeft = modeFor(this.mode).time;
     this.lastTimerSec = null;
     this.updateTimerUI(true);
     this.ui.callout('GO', '', 520, 'go');
@@ -196,13 +212,26 @@ export class Game {
 
     const score = this.world.score;
     const accuracy = this.world.shots ? this.world.baskets / this.world.shots : 0;
-    const isBest = score > this.best;
-    if (isBest) {
-      this.best = score;
-      Storage.setBest(score);
+    let isBest = false;
+    let best = this.bestForMode();
+    if (this.mode === 'blitz') {
+      isBest = score > this.blitzBest;
+      if (isBest) {
+        this.blitzBest = score;
+        Storage.setBlitzBest(score);
+      }
+      best = this.blitzBest;
+    } else {
+      isBest = score > this.best;
+      if (isBest) {
+        this.best = score;
+        Storage.setBest(score);
+      }
+      best = this.best;
     }
 
-    this.ui.setBest(this.best);
+    this.ui.setBest(best);
+    this.ui.setModeScores({ classic: this.best, blitz: this.blitzBest });
     this.ui.showResults(
       {
         score,
@@ -210,10 +239,47 @@ export class Game {
         accuracy,
         bestStreak: this.world.bestStreak,
       },
-      this.best,
-      isBest
+      best,
+      isBest,
+      this.mode
     );
     this.ui.setHint(null);
+  }
+
+  /** End a PRACTICE session and show its stats. No high score is saved. */
+  endPractice() {
+    if (this.mode !== 'practice') return;
+    if (this.state !== 'play' && this.state !== 'countdown') return;
+    this.state = 'results';
+    this.timeScale = 1;
+    this.paused = false;
+    this.acc = 0;
+    this.aim = null;
+    this.world.autoSpawn = false;
+    this.input.cancel();
+    this.resetCamera();
+    this.audio.stopMusic();
+    this.ui.showResults(
+      {
+        score: this.world.score,
+        baskets: this.world.baskets,
+        accuracy: this.world.shots ? this.world.baskets / this.world.shots : 0,
+        bestStreak: this.world.bestStreak,
+      },
+      null,
+      false,
+      'practice'
+    );
+    this.ui.setHint(null);
+  }
+
+  /** Pause-menu exit: PRACTICE shows its end screen, other modes go to menu. */
+  quitFromPause() {
+    if (this.mode === 'practice' && (this.state === 'play' || this.state === 'countdown')) {
+      this.endPractice();
+      return;
+    }
+    this.quitToMenu();
   }
 
   quitToMenu() {
@@ -223,12 +289,13 @@ export class Game {
     this.aim = null;
     this.acc = 0;
     this.audio.stopMusic();
+    this.world.mode = this.mode;
     this.world.reset();
     this.world.autoSpawn = false;
     this.resetCamera();
     this.effects.clear();
     this.ui.hidePause();
-    this.ui.showTitle(this.best);
+    this.ui.showTitle(this.bestForMode());
   }
 
   pause() {
@@ -239,7 +306,7 @@ export class Game {
     this.input.cancel();
     this.acc = 0;
     this.audio.stopMusic();
-    this.ui.showPause();
+    this.ui.showPause(this.mode);
   }
 
   resume() {
@@ -287,6 +354,21 @@ export class Game {
     this.world.difficulty = key;
     Storage.setDifficulty(key);
     this.ui.setDifficulty(key);
+    return true;
+  }
+
+  setMode(key) {
+    if (!['classic', 'practice', 'blitz'].includes(key)) return false;
+    if (this.state !== 'title' && this.state !== 'results') return false;
+    this.mode = key;
+    this.world.mode = key;
+    Storage.setMode(key);
+    this.world.reset();
+    this.world.autoSpawn = false;
+    this.resetCamera();
+    this.ui.setMode(key);
+    this.ui.setModeScores({ classic: this.best, blitz: this.blitzBest });
+    this.ui.setBest(this.bestForMode());
     return true;
   }
 
@@ -593,15 +675,17 @@ export class Game {
     }
 
     if (this.state === 'play') {
-      this.timeLeft -= dt;
-      this.claimTimedPowerup();
-      if (this.timeLeft <= 0) {
-        this.timeLeft = 0;
-        this.enterBuzzer();
-        this.world.update(dt, this.events);
-        return;
+      if (modeFor(this.mode).timed) {
+        this.timeLeft -= dt;
+        this.claimTimedPowerup();
+        if (this.timeLeft <= 0) {
+          this.timeLeft = 0;
+          this.enterBuzzer();
+          this.world.update(dt, this.events);
+          return;
+        }
+        this.updateTimerUI();
       }
-      this.updateTimerUI();
       this.world.update(dt, this.events);
       return;
     }
@@ -631,9 +715,9 @@ export class Game {
     }
   }
 
-  /** Hand out a random power-up as the clock passes 1:30, 1:00 and 0:30. */
+  /** Hand out timed power-ups at the mode's clock marks. */
   claimTimedPowerup() {
-    const marks = TIME.powerupGrants;
+    const marks = modeFor(this.mode).powerupGrants || [];
     while (this.grantIndex < marks.length && this.timeLeft <= marks[this.grantIndex]) {
       this.grantIndex += 1;
       const type = this.world.grantRandomPowerup();
@@ -642,6 +726,11 @@ export class Game {
   }
 
   updateTimerUI(force = false) {
+    const mode = modeFor(this.mode);
+    if (!mode.timed) {
+      if (force) this.ui.setTimer(null, false);
+      return;
+    }
     const sec = Math.max(0, Math.ceil(this.timeLeft));
     if (!force && sec === this.lastTimerSec) return;
     this.lastTimerSec = sec;
@@ -710,19 +799,26 @@ export class Game {
     this.arena.draw(ctx, { time: this.visualTime, pointer: this.pointer });
 
     const hoop = this.world.hoop;
-    drawHoopBack(ctx, {
-      hoop,
-      panels: this.world.panels,
-      panelPulse: this.world.panelPulse,
-      net: this.world.net,
-      netFlash: this.world.netFlash,
-      powerups: this.world.powerups,
-      time: this.visualTime,
-    });
+    const hoopStates = this.world.hoopStates;
+    // The title screen is a menu, not a court: no hoops behind the title copy.
+    const showCourt = this.state !== 'title';
+    if (showCourt) {
+      for (const st of hoopStates) {
+        drawHoopBack(ctx, {
+          hoop: st.hoop,
+          panels: this.world.panels,
+          panelPulse: this.world.panelPulse,
+          net: st.net,
+          netFlash: st.netFlash,
+          powerups: this.world.powerups,
+          time: this.visualTime,
+        });
+      }
+    }
 
-    // The title screen is a menu, not a playable court: keep the stray ready
-    // ball and its pad out of the how-to row behind the title copy.
-    const showReady = this.state !== 'title';
+    // Keep the stray ready ball and its pad out of the how-to row behind the
+    // title copy.
+    const showReady = showCourt;
     if (this.aim && this.world.readyBall && showReady) {
       drawAim(
         ctx,
@@ -749,12 +845,16 @@ export class Game {
       });
     }
 
-    drawHoopFront(ctx, {
-      hoop,
-      rimFlash: this.world.rimFlash,
-      powerups: this.world.powerups,
-      time: this.visualTime,
-    });
+    if (showCourt) {
+      for (const st of hoopStates) {
+        drawHoopFront(ctx, {
+          hoop: st.hoop,
+          rimFlash: st.rimFlash,
+          powerups: this.world.powerups,
+          time: this.visualTime,
+        });
+      }
+    }
 
     this.effects.draw(ctx);
 
@@ -825,6 +925,7 @@ export class Game {
     const w = this.world;
     return {
       state: this.state,
+      mode: this.mode,
       ballId: this.ballId,
       difficulty: this.difficulty,
       paused: this.paused,

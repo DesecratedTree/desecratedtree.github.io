@@ -586,7 +586,8 @@ body {
   font-weight: 400;
 }
 
-.difficulty {
+.difficulty,
+.modes {
   display: flex;
   gap: calc(6px * var(--s));
   margin-top: calc(16px * var(--s));
@@ -594,6 +595,40 @@ body {
   border: 1px solid rgba(120, 205, 240, 0.16);
   background: rgba(6, 14, 26, 0.55);
   backdrop-filter: blur(4px);
+}
+
+.modes + .difficulty {
+  margin-top: calc(8px * var(--s));
+}
+
+.mode-btn.active {
+  border-color: rgba(255, 154, 60, 0.6);
+  background: rgba(255, 138, 43, 0.12);
+  box-shadow: 0 0 calc(22px * var(--s)) rgba(255, 138, 43, 0.14);
+}
+
+.mode-btn.active span {
+  color: var(--amber);
+}
+
+.mode-btn .mode-score {
+  margin-top: calc(2px * var(--s));
+  font-family: var(--font-num);
+  font-size: calc(11px * var(--s));
+  letter-spacing: 0.12em;
+  color: rgba(160, 214, 240, 0.78);
+}
+
+.mode-btn.active .mode-score {
+  color: var(--text);
+}
+
+.title-note {
+  margin: calc(14px * var(--s)) 0 0;
+  font-family: var(--font);
+  font-size: calc(12px * var(--s));
+  letter-spacing: 0.2em;
+  color: rgba(255, 196, 107, 0.78);
 }
 
 .diff-btn {
@@ -871,6 +906,13 @@ body {
   color: rgba(188, 220, 240, 0.64);
   font-size: calc(12px * var(--s));
   letter-spacing: 0.18em;
+}
+
+.ball-hint {
+  margin: calc(-6px * var(--s)) 0 calc(14px * var(--s));
+  color: rgba(255, 196, 107, 0.9);
+  font-size: calc(12px * var(--s));
+  letter-spacing: 0.14em;
 }
 
 .panel-balls .ghost-btn {
@@ -1299,10 +1341,15 @@ body {
     font-size: max(calc(31px * var(--s)), 17px);
   }
 
-  .difficulty {
+  .difficulty,
+  .modes {
     gap: 4px;
-    margin-top: 12px;
+    margin-top: 10px;
     padding: 4px;
+  }
+
+  .modes + .difficulty {
+    margin-top: 6px;
   }
 
   .diff-btn {
@@ -1314,6 +1361,12 @@ body {
   .diff-btn span {
     font-size: max(calc(10px * var(--s)), 7px);
     letter-spacing: 0.02em;
+  }
+
+  .mode-btn .mode-score,
+  .ball-hint,
+  .title-note {
+    font-size: max(calc(12px * var(--s)), 7px);
   }
 
   .difficulty + .cta {

@@ -13,6 +13,7 @@ import {
   clamp,
   hoopFor,
   mirrorX,
+  modeFor,
 } from './config.js';
 import { adjustScore, basketValue } from './scoring.js';
 import { stepBall } from './physics.js';
@@ -139,8 +140,9 @@ function netImpulse(net, x, y, strength = 1) {
   }
 }
 
-function stepPortal(ball, dt, hoop) {
+function stepPortal(ball, dt, fallbackHoop) {
   const p = ball.portal;
+  const hoop = p.hoop || fallbackHoop;
   p.t += dt;
   const k = Math.min(1, p.t / PORTAL.duration);
   const ease = k * k * (3 - 2 * k);
@@ -192,8 +194,9 @@ function makeBall(x, y, ready = false) {
 export class World {
   constructor() {
     this.difficulty = 'normal';
-    this.hoop = hoopFor(false);
-    this.net = makeNet(this.hoop);
+    this.mode = 'classic';
+    this.hoopStates = [];
+    this.hoopGeos = [];
     this.autoSpawn = true;
     this.reset();
   }
@@ -217,16 +220,21 @@ export class World {
     this.padIndex = -1;
     this.pad = { x: 0, y: 0 };
     this.lastPadIndex = -1;
-    this.rimFlash = 0;
-    this.netFlash = 0;
     this.hoopHalf = HOOP.half;
     this.hoopCy = HOOP.cy;
     this.hoopChangePending = false;
     this.powerupBag = [];
-    this.hoop = hoopFor(false, this.hoopHalf, this.hoopCy);
-    this.net = makeNet(this.hoop);
+    this.refreshHoop();
+    for (const st of this.hoopStates) {
+      st.rimFlash = 0;
+      st.netFlash = 0;
+    }
     this.autoSpawn = true;
     this.spawnReady(true);
+  }
+
+  stateForHoop(hoop) {
+    return this.hoopStates.find((st) => st.hoop === hoop) || null;
   }
 
   /**
@@ -241,6 +249,16 @@ export class World {
     // The waiting ball is not in flight, so it can be re-seated if the new
     // arena pushed it out of bounds or onto the rim. A shot already in the air
     // is left untouched.
+    if (this.readyBall && modeFor(this.mode).centerStart) {
+      const x = Math.round(ARENA.W / 2);
+      const y = Math.round(ARENA.H / 2);
+      this.readyBall.x = x;
+      this.readyBall.y = y;
+      this.readyBall.px = x;
+      this.readyBall.py = y;
+      this.pad = { x, y };
+      return;
+    }
     if (this.readyBall) {
       const b = this.readyBall;
       const dx = Math.abs(b.x - this.hoop.cx);
@@ -271,10 +289,24 @@ export class World {
 
   refreshHoop() {
     const big = this.powerups.has('bigRim');
-    this.hoop = hoopFor(big, this.hoopHalf, this.hoopCy);
-    // The rope net is built from the hoop's radius. Rebuilding it avoids the
-    // old net being pulled into a crown above the newly enlarged rim.
-    this.net = makeNet(this.hoop);
+    const prev = this.hoopStates || [];
+    const count = modeFor(this.mode).hoops;
+    this.hoopStates = [];
+    for (let i = 0; i < count; i++) {
+      // Hoop 0 is the classic right-hand hoop; hoop 1 mirrors it on the left.
+      const hoop = hoopFor(big, this.hoopHalf, this.hoopCy, i === 1);
+      this.hoopStates.push({
+        hoop,
+        // The rope net is built from the hoop's radius. Rebuilding it avoids
+        // the old net being pulled into a crown above the newly enlarged rim.
+        net: makeNet(hoop),
+        rimFlash: prev[i]?.rimFlash || 0,
+        netFlash: prev[i]?.netFlash || 0,
+      });
+    }
+    this.hoopGeos = this.hoopStates.map((st) => st.hoop);
+    this.hoop = this.hoopStates[0].hoop;
+    this.net = this.hoopStates[0].net;
   }
 
   /** Move the rim up/down and resize it inside the safe HOOP bounds. */
@@ -312,6 +344,15 @@ export class World {
       this.randomizeHoop();
     }
 
+    if (modeFor(this.mode).centerStart) {
+      const x = Math.round(ARENA.W / 2);
+      const y = Math.round(ARENA.H / 2);
+      this.pad = { x, y };
+      const ball = makeBall(x, y, true);
+      this.readyBall = ball;
+      return ball;
+    }
+
     // Only pads with a clear runway to the rim are eligible. The guard runs
     // against the current hoop, so a big-rim power-up cannot pull the hoop
     // onto a launch pad either.
@@ -342,8 +383,8 @@ export class World {
   canLaunch() {
     if (!this.readyBall) return false;
     // RAPID FIRE skips the wait: the pad reloads itself, so a new shot can go
-    // while earlier balls are still in the air.
-    if (this.hasPowerup('rapidFire')) return true;
+    // while earlier balls are still in the air. PRACTICE is always like this.
+    if (this.hasPowerup('rapidFire') || modeFor(this.mode).continuous) return true;
     return this.balls.every((b) => b.scored);
   }
 
@@ -370,18 +411,19 @@ export class World {
       ball.vy = Math.sin(a) * speed;
       ball.spin = clamp(-ball.vx / 55, -14, 14);
       if (this.hasPowerup('blackHole')) {
-        ball.portal = { t: 0, fromX: ball.x, fromY: ball.y };
+        let target = this.hoopStates[0].hoop;
+        if (ball.vx < 0 && this.hoopStates.length > 1) target = this.hoopStates[1].hoop;
+        ball.portal = { t: 0, fromX: ball.x, fromY: ball.y, hoop: target };
       }
       spawned.push(ball);
     }
 
     this.balls.push(...spawned);
     this.respawnTimer = 0;
-    // RAPID FIRE reloads the same pad at once instead of waiting for the
-    // flight to resolve, so shots stack back to back.
-    this.readyBall = this.hasPowerup('rapidFire')
-      ? makeBall(this.pad.x, this.pad.y, true)
-      : null;
+    // RAPID FIRE and PRACTICE reload the same pad at once instead of waiting
+    // for the flight to resolve, so shots stack back to back.
+    const instant = this.hasPowerup('rapidFire') || modeFor(this.mode).continuous;
+    this.readyBall = instant ? makeBall(this.pad.x, this.pad.y, true) : null;
     this.attempts += 1;
     this.shots += spawned.length;
     return spawned;
@@ -481,8 +523,10 @@ export class World {
 
   update(dt, events = {}) {
     this.time += dt;
-    this.rimFlash = Math.max(0, this.rimFlash - dt * 3.2);
-    this.netFlash = Math.max(0, this.netFlash - dt * 2.4);
+    for (const st of this.hoopStates) {
+      st.rimFlash = Math.max(0, st.rimFlash - dt * 3.2);
+      st.netFlash = Math.max(0, st.netFlash - dt * 2.4);
+    }
     for (let i = 0; i < 4; i++) this.panelPulse[i] = Math.max(0, this.panelPulse[i] - dt * 2.6);
 
     for (const [type, remaining] of [...this.powerups]) {
@@ -501,11 +545,12 @@ export class World {
       if (this.panelResetTimer <= 0) this.panels.fill(false);
     }
 
-    updateNet(this.net, dt, this.hoop, this.time);
+    for (const st of this.hoopStates) updateNet(st.net, dt, st.hoop, this.time);
 
     const cb = {
-      onRim: (ball, impact) => {
-        this.rimFlash = 1;
+      onRim: (ball, impact, hoop) => {
+        const st = this.stateForHoop(hoop);
+        if (st) st.rimFlash = 1;
         if (!ball.scored) events.onRim?.(ball, impact);
       },
       onPanel: (ball, i, impact) => {
@@ -515,16 +560,20 @@ export class World {
         events.onPanel?.(ball, i, impact, res);
         if (res.type) events.onPowerup?.(res.type);
       },
-      onScore: (ball, clean) => {
+      onScore: (ball, clean, hoop) => {
+        const st = this.stateForHoop(hoop);
         ball.scoredAt = this.time;
-        this.netFlash = 1;
-        netImpulse(this.net, ball.scoreX, this.hoop.cy + 18, 1.25);
+        ball.scoredHoop = hoop;
+        if (st) {
+          st.netFlash = 1;
+          netImpulse(st.net, ball.scoreX, st.hoop.cy + 18, 1.25);
+        }
         const res = this.awardBasket(clean, ball.finalShot);
         events.onScore?.(ball, res);
       },
     };
 
-    const hoop = this.hoop;
+    const hoops = this.hoopGeos;
     for (const ball of this.balls) {
       if (ball.dead) continue;
       if (ball.scored && this.time - ball.scoredAt > 1.2) {
@@ -532,10 +581,10 @@ export class World {
         continue;
       }
       if (ball.portal) {
-        stepPortal(ball, dt, hoop);
+        stepPortal(ball, dt, hoops[0]);
         continue;
       }
-      stepBall(ball, dt, hoop, cb);
+      stepBall(ball, dt, hoops, cb);
       if (ball.dead) {
         if (!ball.scored) {
           this.streak = 0;
@@ -560,15 +609,17 @@ export class World {
 
     for (const ball of this.balls) {
       if (!ball.scored) continue;
-      if (ball.y > this.hoop.cy - 10 && ball.y < this.hoop.cy + this.hoop.netH + 24) {
-        netImpulse(this.net, ball.x, ball.y, 0.08);
+      const st = this.stateForHoop(ball.scoredHoop) || this.hoopStates[0];
+      if (!st) continue;
+      if (ball.y > st.hoop.cy - 10 && ball.y < st.hoop.cy + st.hoop.netH + 24) {
+        netImpulse(st.net, ball.x, ball.y, 0.08);
       }
     }
   }
 
   updateAmbient(dt) {
     this.time += dt;
-    updateNet(this.net, dt, this.hoop, this.time);
+    for (const st of this.hoopStates) updateNet(st.net, dt, st.hoop, this.time);
     if (this.panelResetTimer > 0) {
       this.panelResetTimer -= dt;
       if (this.panelResetTimer <= 0) this.panels.fill(false);
@@ -600,10 +651,12 @@ export class World {
       attempts: this.attempts,
       panels: [...this.panels],
       powerups: Object.fromEntries([...this.powerups].map(([k, v]) => [k, Math.round(v * 100) / 100])),
+      mode: this.mode,
       balls: this.balls.length,
       ready: !!this.readyBall,
       pad: { ...this.pad },
       difficulty: this.difficulty,
+      hoops: this.hoopStates.length,
       hoop: { cx: this.hoop.cx, cy: this.hoop.cy, half: this.hoop.half },
       accuracy: this.shots ? this.baskets / this.shots : 0,
       time: Math.round(this.time * 100) / 100,

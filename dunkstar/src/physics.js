@@ -50,7 +50,7 @@ function collideRim(ball, hoop, cb) {
       ball.vx = nx * nvn + tx * nvt;
       ball.vy = ny * nvn + ty * nvt;
       ball.spin += -nvt * 0.02;
-      if (-vn > 45) cb.onRim(ball, -vn);
+      if (-vn > 45) cb.onRim(ball, -vn, hoop);
     }
   }
 }
@@ -84,7 +84,7 @@ function collideBoard(ball, hoop, cb) {
       ball.spin += -nvt * 0.018;
       if (-vn > 55 && !ball.panelsHit.has(i)) {
         ball.panelsHit.add(i);
-        cb.onPanel(ball, i, -vn);
+        cb.onPanel(ball, i, -vn, hoop);
       }
     }
   }
@@ -104,10 +104,10 @@ function detectScore(ball, hoop, sx, sy, cb) {
   ball.clean = !ball.touchedRim && !ball.touchedBoard;
   ball.scoreX = x;
   ball.scoreY = plane;
-  cb.onScore(ball, ball.clean);
+  cb.onScore(ball, ball.clean, hoop);
 }
 
-function integrateOnce(ball, dt, hoop, cb) {
+function integrateOnce(ball, dt, hoops, cb) {
   const sx = ball.x;
   const sy = ball.y;
 
@@ -118,21 +118,25 @@ function integrateOnce(ball, dt, hoop, cb) {
   ball.y += ball.vy * dt;
   ball.rot += ball.spin * dt;
 
-  collideRim(ball, hoop, cb);
-  collideBoard(ball, hoop, cb);
-  detectScore(ball, hoop, sx, sy, cb);
+  for (const hoop of hoops) {
+    collideRim(ball, hoop, cb);
+    collideBoard(ball, hoop, cb);
+    detectScore(ball, hoop, sx, sy, cb);
+  }
 }
 
 /** Advance a ball one fixed step, split into two collision substeps. */
-export function stepBall(ball, dt, hoop, cb) {
+export function stepBall(ball, dt, hoops, cb) {
   ball.px = ball.x;
   ball.py = ball.y;
+  const list = Array.isArray(hoops) ? hoops : [hoops];
   const h = dt / SUBSTEPS;
-  for (let i = 0; i < SUBSTEPS; i++) integrateOnce(ball, h, hoop, cb);
+  for (let i = 0; i < SUBSTEPS; i++) integrateOnce(ball, h, list, cb);
   ball.age += dt;
 
   // The mesh absorbs energy rather than bouncing the ball back out.
-  if (ball.scored && ball.y > hoop.cy - 4) {
+  const scoredHoop = ball.scoredHoop || list[0];
+  if (ball.scored && scoredHoop && ball.y > scoredHoop.cy - 4) {
     ball.vx *= 0.994;
     if (ball.vy > 1350) ball.vy = 1350;
   }

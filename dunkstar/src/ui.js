@@ -1,4 +1,4 @@
-import { POWERUPS, DIFFICULTY, formatScore, formatTime } from './config.js';
+import { POWERUPS, DIFFICULTY, MODES, formatScore, formatTime } from './config.js';
 import { ballById } from './balls.js';
 import { drawProceduralBall } from './render/ball-skins.js';
 import { streakMultiplier } from './scoring.js';
@@ -12,7 +12,10 @@ export class UI {
     this.score = $('score');
     this.bestHud = $('best-hud');
     this.hudDiff = $('hud-diff');
-    this.diffButtons = [...document.querySelectorAll('.diff-btn')];
+    this.diffButtons = [...document.querySelectorAll('.diff-btn[data-difficulty]')];
+    this.modeButtons = [...document.querySelectorAll('.mode-btn')];
+    this.modeKey = 'classic';
+    this.diffKey = 'normal';
     this.streak = $('streak');
     this.streakName = $('streak-name');
     this.streakMult = $('streak-mult');
@@ -35,6 +38,10 @@ export class UI {
     this.ballButton = $('btn-balls');
     this.bestTitle = $('best-title');
     this.btnMute = $('btn-mute');
+    this.btnQuit = $('btn-quit');
+    this.modeScores = [...document.querySelectorAll('.mode-score')];
+    this.resultEyebrow = $('result-eyebrow');
+    this.resultTitle = $('result-title');
     this.ballSelect = null;
 
     this.resultScore = $('result-score');
@@ -68,6 +75,42 @@ export class UI {
     for (const btn of this.diffButtons) {
       btn.addEventListener('click', () => handlers.difficulty(btn.dataset.difficulty));
     }
+    for (const btn of this.modeButtons) {
+      btn.addEventListener('click', () => handlers.mode(btn.dataset.mode));
+    }
+  }
+
+  bestText(best) {
+    return best === null || best === undefined ? '—' : formatScore(best);
+  }
+
+  setMode(key) {
+    const mode = MODES[key] || MODES.classic;
+    this.modeKey = mode.key;
+    for (const btn of this.modeButtons) {
+      const active = btn.dataset.mode === mode.key;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+    this.refreshHudBadge();
+  }
+
+  setModeScores(scores) {
+    for (const el of this.modeScores) {
+      const key = el.dataset.modeScore;
+      if (key === 'practice') {
+        el.textContent = 'NO SCORE SAVED';
+      } else {
+        el.textContent = `BEST ${this.bestText(scores ? scores[key] : 0)}`;
+      }
+    }
+  }
+
+  refreshHudBadge() {
+    if (!this.hudDiff) return;
+    const mode = MODES[this.modeKey] || MODES.classic;
+    const diff = DIFFICULTY[this.diffKey] || DIFFICULTY.normal;
+    this.hudDiff.textContent = mode.key === 'classic' ? diff.label : `${mode.label} · ${diff.label}`;
   }
 
   showTitle(best) {
@@ -77,7 +120,7 @@ export class UI {
     this.hideBalls();
     this.hud.classList.add('hidden');
     this.hideCallout();
-    this.bestTitle.textContent = formatScore(best);
+    this.bestTitle.textContent = this.bestText(best);
     this.setHint(null);
   }
 
@@ -89,36 +132,48 @@ export class UI {
     this.hud.classList.remove('hidden');
   }
 
-  showPause() {
+  showPause(modeKey = 'classic') {
     this.pause.classList.remove('hidden');
     this.hideBalls();
     this.setHint(null);
+    if (this.btnQuit) {
+      this.btnQuit.textContent = modeKey === 'practice' ? 'END PRACTICE' : 'QUIT TO MENU';
+    }
   }
 
   hidePause() {
     this.pause.classList.add('hidden');
   }
 
-  showResults(stats, best, isBest) {
+  showResults(stats, best, isBest, modeKey = 'classic') {
     this.title.classList.add('hidden');
     this.pause.classList.add('hidden');
     this.hideBalls();
     this.results.classList.remove('hidden');
     this.hud.classList.add('hidden');
     this.hideCallout();
+    const heading =
+      modeKey === 'practice'
+        ? ['PRACTICE', 'SESSION OVER']
+        : modeKey === 'blitz'
+          ? ['BLITZ', 'TIME UP']
+          : ['FINAL BUZZER', 'TIME'];
+    if (this.resultEyebrow) this.resultEyebrow.textContent = heading[0];
+    if (this.resultTitle) this.resultTitle.textContent = heading[1];
     const resultText = formatScore(stats.score);
     this.resultScore.textContent = resultText;
     this.resultScore.classList.toggle('long', resultText.length > 6);
     this.statBaskets.textContent = formatScore(stats.baskets);
     this.statAccuracy.textContent = `${Math.round(stats.accuracy * 100)}%`;
     this.statStreak.textContent = formatScore(stats.bestStreak);
-    this.statBest.textContent = formatScore(best);
+    this.statBest.textContent = this.bestText(best);
     this.newBest.classList.toggle('hidden', !isBest);
   }
 
   setBest(best) {
-    this.bestHud.textContent = `BEST ${formatScore(best)}`;
-    this.bestTitle.textContent = formatScore(best);
+    const text = this.bestText(best);
+    this.bestHud.textContent = `BEST ${text}`;
+    this.bestTitle.textContent = text;
   }
 
   setMuted(muted) {
@@ -128,12 +183,13 @@ export class UI {
 
   setDifficulty(key) {
     const def = DIFFICULTY[key] || DIFFICULTY.normal;
+    this.diffKey = key in DIFFICULTY ? key : 'normal';
     for (const btn of this.diffButtons) {
-      const active = btn.dataset.difficulty === key;
+      const active = btn.dataset.difficulty === this.diffKey;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     }
-    if (this.hudDiff) this.hudDiff.textContent = def.label;
+    this.refreshHudBadge();
   }
 
   showBalls(balls, selected, best, onSelect) {
@@ -247,6 +303,11 @@ export class UI {
   }
 
   setTimer(seconds, low = false) {
+    if (seconds === null || seconds === undefined) {
+      this.timer.textContent = '∞';
+      this.timer.classList.remove('low');
+      return;
+    }
     this.timer.textContent = formatTime(seconds);
     this.timer.classList.toggle('low', low);
   }
@@ -291,13 +352,10 @@ export class UI {
 
         const top = document.createElement('div');
         top.className = 'pu-top';
-        const tag = document.createElement('span');
-        tag.className = 'pu-tag';
-        tag.textContent = def.tag;
         const label = document.createElement('span');
         label.className = 'pu-label';
         label.textContent = def.label;
-        top.append(tag, label);
+        top.append(label);
 
         const bar = document.createElement('div');
         bar.className = 'pu-bar';
