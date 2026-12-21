@@ -19,7 +19,7 @@ import { BALLS, DEFAULT_BALL, ballById, isBallUnlocked, preloadBallImages } from
 import { Effects } from './render/fx.js';
 import { createArenaRenderer } from './render/arena.js';
 import { drawHoopBack, drawHoopFront } from './render/hoop.js';
-import { drawAim, drawBall, drawPad, drawTrail } from './render/ball.js';
+import { drawAim, drawBall } from './render/ball.js';
 
 const TAU = Math.PI * 2;
 
@@ -735,31 +735,17 @@ export class Game {
     }
 
     for (const ball of this.world.balls) {
-      const x = ball.px + (ball.x - ball.px) * alpha;
-      const y = ball.py + (ball.y - ball.py) * alpha;
-      const last = ball.trail[ball.trail.length - 1];
-      if (!last || Math.hypot(x - last.x, y - last.y) > 2) {
-        ball.trail.push({ x, y });
-        if (ball.trail.length > BALL.trail) ball.trail.shift();
-      }
-      drawTrail(ctx, ball, 1);
       drawBall(ctx, ball, {
         alpha,
-        streak: this.world.streak,
-        powerups: this.world.powerups,
         ballId: this.ballId,
       });
     }
 
     if (this.world.readyBall && showReady) {
-      drawPad(ctx, this.world.pad, this.visualTime, true);
       drawBall(ctx, this.world.readyBall, {
         alpha: 1,
-        streak: this.world.streak,
-        powerups: this.world.powerups,
         ballId: this.ballId,
         ready: true,
-        time: this.visualTime,
       });
     }
 

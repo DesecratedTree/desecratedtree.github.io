@@ -5,92 +5,13 @@ import { predictTrajectory } from '../physics.js';
 
 const TAU = Math.PI * 2;
 
-export function drawPad(ctx, pad, time, active = true) {
-  if (!pad) return;
-  const x = pad.x;
-  const y = pad.y;
-  ctx.save();
-  ctx.translate(x, y + 31);
-
-  const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 74);
-  glow.addColorStop(0, `rgba(92, 244, 255, ${active ? 0.2 : 0.08})`);
-  glow.addColorStop(1, 'rgba(60, 180, 255, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(0, 0, 74, 0, TAU);
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 54, 13, 0, 0, TAU);
-  ctx.strokeStyle = `rgba(92, 244, 255, ${active ? 0.55 : 0.22})`;
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-
-  ctx.save();
-  ctx.rotate(time * 0.45);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 44, 10, 0, 0, TAU);
-  ctx.setLineDash([7, 13]);
-  ctx.strokeStyle = `rgba(150, 250, 255, ${active ? 0.32 : 0.14})`;
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 18, 5, 0, 0, TAU);
-  ctx.strokeStyle = `rgba(220, 255, 255, ${active ? 0.35 : 0.15})`;
-  ctx.stroke();
-  ctx.restore();
-}
-
-export function drawTrail(ctx, ball, alpha = 1) {
-  const trail = ball.trail;
-  if (!trail || trail.length < 2) return;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < trail.length; i++) {
-    const p = trail[i];
-    const t = (i + 1) / trail.length;
-    ctx.globalAlpha = t * 0.3 * alpha;
-    ctx.fillStyle = i > trail.length - 4 ? '#9ffcff' : '#ff9a3c';
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, ball.r * (0.35 + t * 0.55), 0, TAU);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
-export function drawBall(ctx, ball, { alpha = 1, streak = 0, powerups = null, ready = false, time = 0, ballId = 'classic' } = {}) {
+export function drawBall(ctx, ball, { alpha = 1, ready = false, ballId = 'classic' } = {}) {
   if (!ball) return;
   const x = ready ? ball.x : ball.px + (ball.x - ball.px) * alpha;
   const y = ready ? ball.y : ball.py + (ball.y - ball.py) * alpha;
   const r = ball.r;
-  const hot = streak >= 3;
-  const aura = powerups && powerups.has('blackHole')
-    ? '#b07cff'
-    : powerups && powerups.has('double')
-      ? '#ffd166'
-      : powerups && powerups.has('multiball')
-        ? '#5cf4ff'
-        : powerups && powerups.has('rapidFire')
-          ? '#ff5e5e'
-          : hot
-          ? '#ff9a3c'
-          : 'rgba(92,244,255,0.5)';
 
   ctx.save();
-  ctx.globalAlpha = alpha;
-
-  // outer aura
-  const glow = ctx.createRadialGradient(x, y, r * 0.7, x, y, r * 3);
-  glow.addColorStop(0, aura);
-  glow.addColorStop(0.22, hot ? 'rgba(255, 150, 60, 0.22)' : 'rgba(92, 244, 255, 0.16)');
-  glow.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.globalAlpha = alpha * 0.75;
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(x, y, r * 3, 0, TAU);
-  ctx.fill();
   ctx.globalAlpha = alpha;
 
   const ballDef = ballById(ballId);
@@ -108,21 +29,6 @@ export function drawBall(ctx, ball, { alpha = 1, streak = 0, powerups = null, re
     ctx.rotate(ball.rot || 0);
     ctx.drawImage(skin, -r, -r, r * 2, r * 2);
     ctx.restore();
-
-    const shade = ctx.createRadialGradient(x - r * 0.34, y - r * 0.4, r * 0.12, x, y, r * 1.02);
-    shade.addColorStop(0, 'rgba(255, 255, 255, 0.15)');
-    shade.addColorStop(0.52, 'rgba(255, 255, 255, 0)');
-    shade.addColorStop(1, 'rgba(24, 0, 0, 0.3)');
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, TAU);
-    ctx.fillStyle = shade;
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(x, y, r - 0.6, 0, TAU);
-    ctx.strokeStyle = 'rgba(6, 8, 18, 0.3)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
   } else if (ballDef?.palette) {
     // Skin art still decoding: draw the matching procedural skin instead so the
     // ball never flashes a generic orange sphere between frames.
@@ -171,23 +77,6 @@ export function drawBall(ctx, ball, { alpha = 1, streak = 0, powerups = null, re
     ctx.ellipse(x - r * 0.33, y - r * 0.4, r * 0.3, r * 0.18, -0.6, 0, TAU);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
     ctx.fill();
-  }
-
-  // rim shadow
-  ctx.beginPath();
-  ctx.arc(x, y, r - 1.5, 0.55, 2.25);
-  ctx.strokeStyle = 'rgba(90, 20, 0, 0.35)';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  // readiness pulse
-  if (ready) {
-    const pulse = 0.5 + 0.5 * Math.sin(time * 3.1);
-    ctx.beginPath();
-    ctx.arc(x, y, r + 7 + pulse * 3, 0, TAU);
-    ctx.strokeStyle = `rgba(92, 244, 255, ${0.12 + pulse * 0.18})`;
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
   }
 
   ctx.restore();
